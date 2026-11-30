@@ -1,6 +1,7 @@
 import fontkit from '@pdf-lib/fontkit';
 import { cmyk, PDFDocument, popGraphicsState, pushGraphicsState, scale as scaleAxes, type PDFPage } from 'pdf-lib';
 import { chineseAddressRuns } from './chinese-address';
+import { englishAddress } from './english-address';
 import { loadPingFangPaths, type PathFace } from './pingfang';
 
 type Template = 'english' | 'chinese';
@@ -188,20 +189,20 @@ export async function createVectorCardPdf({
 
   if (template === 'english') {
     const pingFang = await loadPingFangPaths(assetUrl);
-    data.address
-      .split('\n')
-      .slice(0, 1)
-      .forEach((line) =>
-        drawPathFaceText(
-          page,
-          pingFang.regular,
-          line,
-          147.4058,
-          123.655,
-          5.44272,
-          englishEmail,
-        ),
-      );
+    page.pushOperators(
+      pushGraphicsState(),
+      scaleAxes(englishAddress.horizontalScale, 1),
+    );
+    drawPathFaceText(
+      page,
+      pingFang.regular,
+      data.address.split('\n', 1)[0],
+      englishAddress.x / englishAddress.horizontalScale,
+      englishAddress.baseline,
+      englishAddress.fontSize,
+      englishEmail,
+    );
+    page.pushOperators(popGraphicsState());
     drawPathFaceText(
       page,
       pingFang.medium,

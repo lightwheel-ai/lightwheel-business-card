@@ -16,6 +16,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { parseCardData } from '@/lib/card-parser';
 import { loadPingFangPaths, type PathFace } from '@/lib/pingfang';
 import { chineseAddressRuns } from '@/lib/chinese-address';
+import { englishAddress } from '@/lib/english-address';
 import {
   CardManagement,
   type ManagementHandle,
@@ -68,7 +69,21 @@ const defaults: Record<Template, CardData> = {
   },
 };
 
-function ChineseEmail({ text }: { text: string }) {
+function OutlinedContact({
+  text,
+  x,
+  y,
+  fontSize,
+  fill,
+  horizontalScale = 1,
+}: {
+  text: string;
+  x: number;
+  y: number;
+  fontSize: number;
+  fill: string;
+  horizontalScale?: number;
+}) {
   const [face, setFace] = useState<PathFace>();
   useEffect(() => {
     let active = true;
@@ -84,24 +99,23 @@ function ChineseEmail({ text }: { text: string }) {
   if (!face)
     return (
       <text
-        x="34.5825"
-        y="136.7699"
-        fontSize="5.5"
+        transform={`translate(${x} ${y}) scale(${horizontalScale} 1)`}
+        fontSize={fontSize}
         fontFamily="PingFang SC"
-        fill="#221714"
+        fill={fill}
         data-font-ready="false"
       >
         {text}
       </text>
     );
-  const scale = 5.5 / face.unitsPerEm;
+  const scale = fontSize / face.unitsPerEm;
   let cursor = 0;
   return (
     <g
-      fill="#221714"
+      fill={fill}
       data-font-ready="true"
       aria-label={text}
-      transform={`translate(34.5825 136.7699) scale(${scale})`}
+      transform={`translate(${x} ${y}) scale(${scale * horizontalScale} ${scale})`}
     >
       {Array.from(text).map((char, index) => {
         const glyph = face.glyphs[char] ?? face.glyphs['?'];
@@ -149,28 +163,35 @@ function BusinessCard({
         }
         preserveAspectRatio="none"
       >
-        {data.address
-          .split('\n')
-          .slice(0, template === 'english' ? 1 : 2)
-          .flatMap((line, index) => template === 'chinese' ? chineseAddressRuns(line, index) : [{ text: line, x: 370.845, y: 312.005 }])
-          .map(({text, x, y}, index) => (
-            <text
-              key={index}
-              transform={template === 'chinese' ? `translate(${x} ${y}) scale(.97 1)` : undefined}
-              x={template === 'english' ? x : 0}
-              y={template === 'english' ? y : 0}
-              fontFamily={
-                template === 'english'
-                  ? 'PingFang SC, sans-serif'
-                  : 'IBM Plex Sans SC, sans-serif'
-              }
-              fontSize={template === 'english' ? 13.4835 : 5.2}
-              fontWeight="400"
+        {template === 'english' ? (
+          <g transform="translate(5.669 5.669) scale(2.477349 2.477346)">
+            <OutlinedContact
+              text={data.address.split('\n', 1)[0]}
+              x={englishAddress.x}
+              y={englishAddress.baseline}
+              fontSize={englishAddress.fontSize}
+              horizontalScale={englishAddress.horizontalScale}
               fill="#241c1a"
-            >
-              {text}
-            </text>
-          ))}
+            />
+          </g>
+        ) : (
+          data.address
+            .split('\n')
+            .slice(0, 2)
+            .flatMap(chineseAddressRuns)
+            .map(({ text, x, y }, index) => (
+              <text
+                key={index}
+                transform={`translate(${x} ${y}) scale(.97 1)`}
+                fontFamily="IBM Plex Sans SC, sans-serif"
+                fontSize={5.2}
+                fontWeight="400"
+                fill="#241c1a"
+              >
+                {text}
+              </text>
+            ))
+        )}
         {template === 'english' ? (
           <>
             <text
@@ -253,7 +274,13 @@ function BusinessCard({
             >
               {data.phone}
             </text>
-            <ChineseEmail text={data.email} />
+            <OutlinedContact
+              text={data.email}
+              x={34.5825}
+              y={136.7699}
+              fontSize={5.5}
+              fill="#221714"
+            />
           </>
         )}
       </svg>
@@ -405,14 +432,12 @@ export default function Home() {
   async function renderCard() {
     if (!exportRef.current) throw new Error('Export card is not ready.');
     await document.fonts.ready;
-    if (template === 'chinese') {
-      await loadPingFangPaths(assetUrl);
-      await new Promise<void>((resolve) =>
-        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
-      );
-      if (exportRef.current.querySelector('[data-font-ready="false"]')) {
-        throw new Error('邮箱字体尚未加载完成，请稍后重试。');
-      }
+    await loadPingFangPaths(assetUrl);
+    await new Promise<void>((resolve) =>
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+    );
+    if (exportRef.current.querySelector('[data-font-ready="false"]')) {
+      throw new Error('名片字体尚未加载完成，请稍后重试。');
     }
     return toPng(exportRef.current, {
       cacheBust: true,
